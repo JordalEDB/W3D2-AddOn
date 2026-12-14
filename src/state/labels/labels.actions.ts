@@ -1,8 +1,8 @@
 import { toast } from "@tredespace/ui/widgets";
-import { parseTags } from "@utils/tags";
+import { parseTags, withSlash } from "@utils/tags";
 import { getTredespaceClient } from "@utils/viewer";
 import { viewerState } from "../viewer/viewer.state";
-import { type LabelLogEntry, labelsState } from "./labels.state";
+import { type LabelLogEntry, type LabelMode, labelsState } from "./labels.state";
 
 const LOG_MAX = 500;
 let nextId = 1;
@@ -16,37 +16,114 @@ function log(entries: NewEntry[]): void {
     labelsState.set((s) => ({ log: [...rows, ...s.log].slice(0, LOG_MAX) }));
 }
 
+function plural(n: number, word: string): string {
+    return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+function canRun(): boolean {
+    return !labelsState.get().busy && viewerState.get().status === "connected";
+}
+
 export const labelsActions = {
     setTagsText(tagsText: string): void {
         labelsState.set({ tagsText });
     },
+    setMode(mode: LabelMode): void {
+        labelsState.set({ mode });
+    },
+    setViewpoints(viewpoints: boolean): void {
+        labelsState.set({ viewpoints });
+    },
 
-    /** Add one label per tag in the Tags field, in ONE viewer call. Each
-     *  label is anchored to its item and shows the item's own name. */
+    /**
+     * One label per tag in the Tags field, anchored to its item and showing
+     * the item's own name. Each tag is tried as `/TAG` first (Web3D fullnames
+     * start with "/"); a pasted tag without "/" that does not match that way
+     * is tried once more exactly as pasted. `replace` mode removes the labels
+     * already in Web3D first. With `viewpoints` on, every labelled tag also
+     * gets its own viewpoint.
+     */
     async add(): Promise<void> {
         const client = getTredespaceClient();
-        const { tagsText, busy } = labelsState.get();
+        const { tagsText, mode, viewpoints } = labelsState.get();
         const tags = parseTags(tagsText);
-        if (!client || !tags.length || busy || viewerState.get().status !== "connected") {
+        if (!client || !tags.length || !canRun()) {
             return;
         }
 
         labelsState.set({ busy: true });
         try {
-            const res = await client.labelsAdd(tags.map((fullname) => ({ fullname })));
-            if (res.error) {
-                const message = res.error.msg;
-                log(tags.map((fullname) => ({ fullname, result: "error", message })));
+            // 1. every tag as /TAG — replacing or adding to what is there
+            const first = tags.map(withSlash);
+            const labels1 = first.map((fullname) => ({ fullname }));
+            const res1 = mode === "replace" ? await client.labelsSet(labels1) : await client.labelsAdd(labels1);
+            if (res1.error) {
+                const message = res1.error.msg;
+                log(tags.map((tag) => ({ tag, result: "error", message })));
                 toast.error(message, { title: "Add labels" });
                 return;
             }
-            const missed = new Set((res.data?.missed ?? []).map((m) => m.toLowerCase()));
-            log(tags.map((fullname) => ({ fullname, result: missed.has(fullname.toLowerCase()) ? "not-found" : "added" })));
-            const added = tags.length - missed.size;
-            if (missed.size) {
-                toast.warning(`${added} added, ${missed.size} not found in the loaded models.`, { title: "Add labels" });
+            const missed1 = new Set(res1.data?.missed.map((m) => m.toLowerCase()));
+            const matched = new Map<string, string>(); // tag -> matched fullname
+            tags.forEach((tag, i) => {
+                if (!missed1.has(first[i].toLowerCase())) {
+                    matched.set(tag, first[i]);
+                }
+            });
+
+            // 2. tags pasted without "/" that missed: try them as pasted
+            const retry = tags.filter((tag) => !matched.has(tag) && !tag.startsWith("/"));
+            if (retry.length) {
+                const res2 = await client.labelsAdd(retry.map((fullname) => ({ fullname })));
+                if (res2.data) {
+                    const missed2 = new Set(res2.data.missed.map((m) => m.toLowerCase()));
+                    retry.filter((tag) => !missed2.has(tag.toLowerCase())).forEach((tag) => matched.set(tag, tag));
+                }
+            }
+
+            log(tags.map((tag) => {
+                const m = matched.get(tag);
+                return m ? { tag, matched: m, result: "added" } : { tag, result: "not-found" };
+            }));
+
+            // 3. one viewpoint per labelled tag
+            let vpText = "";
+            if (viewpoints && matched.size) {
+                const vp = await client.viewpointsAddFromLabels({ fullnames: [...matched.values()], showViewer: true });
+                if (vp.error) {
+                    toast.error(vp.error.msg, { title: "Viewpoints" });
+                } else if (vp.data) {
+                    vpText = ` ${plural(vp.data.added, "viewpoint")} created` +
+                        (vp.data.skipped ? `, ${vp.data.skipped} already existed` : "") + ".";
+                }
+            }
+
+            const missedCount = tags.length - matched.size;
+            const summary = `${plural(matched.size, "label")} added` +
+                (missedCount ? `, ${missedCount} not found in the loaded models.` : ".") + vpText;
+            if (missedCount) {
+                toast.warning(summary, { title: "Add labels" });
             } else {
-                toast.success(`${added} label${added === 1 ? "" : "s"} added.`);
+                toast.success(summary);
+            }
+        } finally {
+            labelsState.set({ busy: false });
+        }
+    },
+
+    /** Remove every label in Web3D (viewpoints are left alone). */
+    async removeAll(): Promise<void> {
+        const client = getTredespaceClient();
+        if (!client || !canRun()) {
+            return;
+        }
+        labelsState.set({ busy: true });
+        try {
+            const res = await client.labelsClear();
+            if (res.error) {
+                toast.error(res.error.msg, { title: "Remove labels" });
+            } else {
+                toast.success("All labels removed from Web3D.");
             }
         } finally {
             labelsState.set({ busy: false });
