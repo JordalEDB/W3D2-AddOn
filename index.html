@@ -4,63 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>W3D2 Add-On</title>
-    <link rel="stylesheet" href="./src/style.css" />
+    <link rel="icon" href="./jordal-edb-logo.svg" />
 </head>
 <body>
-    <header class="topbar">
-        <div class="logo" title="Jordal EDB">
-            <svg viewBox="0 0 64 48" width="44" height="33" aria-hidden="true">
-                <defs>
-                    <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0" stop-color="#7c3aed" />
-                        <stop offset="1" stop-color="#db2777" />
-                    </linearGradient>
-                </defs>
-                <rect x="4" y="2" width="56" height="34" rx="4" fill="url(#lg)" />
-                <rect x="8" y="6" width="48" height="26" rx="2" fill="#1e1b4b" />
-                <path d="M20 14 l-6 5 l6 5 M44 14 l6 5 l-6 5 M35 12 l-6 14" stroke="#f9a8d4" stroke-width="2.4"
-                    fill="none" stroke-linecap="round" stroke-linejoin="round" />
-                <rect x="26" y="37" width="12" height="4" fill="#4c1d95" />
-                <rect x="18" y="41" width="28" height="4" rx="2" fill="url(#lg)" />
-            </svg>
-            <span>Jordal EDB</span>
-        </div>
-        <h1>W3D2 Add-On</h1>
-        <div class="build-stamp">
-            <div id="stamp-version"></div>
-            <div id="stamp-date"></div>
-        </div>
-    </header>
-
-    <main class="sheet">
-        <div class="band">Connection</div>
-        <div class="row">
-            <div class="cell head">Viewer</div>
-            <div class="cell" id="conn-status"><span class="dot"></span><span id="conn-text">Connecting…</span></div>
-        </div>
-
-        <div class="band">Add label</div>
-        <div class="row">
-            <div class="cell head"><label for="label-fullname">Fullname</label></div>
-            <div class="cell input-cell">
-                <input id="label-fullname" type="text" placeholder="/TP400-PIPE-01" autocomplete="off" spellcheck="false" />
-                <button id="label-add" class="btn" disabled>Add label</button>
-            </div>
-        </div>
-        <div class="row">
-            <div class="cell head"></div>
-            <div class="cell note">The label is anchored to the item and shows its name. Press Enter or click Add label.</div>
-        </div>
-
-        <div class="band">Log</div>
-        <table class="grid">
-            <thead>
-                <tr><th style="width: 90px">Time</th><th>Fullname</th><th style="width: 120px">Result</th></tr>
-            </thead>
-            <tbody id="log"></tbody>
-        </table>
-    </main>
-
-    <script type="module" src="./src/main.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="./src/main.tsx"></script>
 </body>
 </html>

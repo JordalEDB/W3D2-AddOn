@@ -1,7 +1,7 @@
 {
   "name": "w3d2-addon",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,17 @@
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.6.0",
-    "vite": "^6.0.0"
+    "vite": "^8.4.3"
+  },
+  "dependencies": {
+    "@tredespace/ui": "file:libs/tredespace-ui-0.26.19.tgz",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }
