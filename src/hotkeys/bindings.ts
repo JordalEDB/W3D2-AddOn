@@ -6,8 +6,8 @@ export const BINDINGS: HotkeyDef[] = [
     {
         id: "labels.add",
         category: "Labels",
-        label: "Add label",
-        description: "Add a label in Web3D for the item named in the Fullname field.",
+        label: "Add labels",
+        description: "Add a label in Web3D for every tag in the Tags field.",
         defaultKeys: "CTRL+ENTER",
         allowInInput: true,
         run: () => void labelsActions.add(),

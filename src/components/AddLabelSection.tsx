@@ -1,5 +1,7 @@
 import { IconTag, IconTrash } from "@tabler/icons-react";
-import { Badge, Button, Collapsible, EmptyState, PropertyList, TextInput } from "@tredespace/ui/widgets";
+import { Badge, Button, Collapsible, EmptyState, PropertyList, TextArea } from "@tredespace/ui/widgets";
+import { parseTags } from "@utils/tags";
+import { useMemo } from "react";
 import { labelsActions } from "../state/labels/labels.actions";
 import { type LabelLogEntry, labelsState } from "../state/labels/labels.state";
 import { viewerState } from "../state/viewer/viewer.state";
@@ -11,39 +13,37 @@ const RESULT: Record<LabelLogEntry["result"], { tone: "success" | "warning" | "d
 };
 
 export function AddLabelSection() {
-    const { fullname, busy, log } = labelsState.use();
+    const { tagsText, busy, log } = labelsState.use();
+    const tags = useMemo(() => parseTags(tagsText), [tagsText]);
     const connected = viewerState.useSelect((s) => s.status === "connected");
 
     return (
         <>
-            <Collapsible title="Add label">
-                <div className="flex items-end gap-2">
-                    <TextInput
-                        label="Fullname"
-                        labelPosition="left"
-                        labelWidth={70}
-                        className="min-w-0 flex-1"
-                        value={fullname}
-                        onChange={labelsActions.setFullname}
-                        onKeyDown={(e) => {
-                            if (e.key === "Enter" && !e.ctrlKey) {
-                                e.preventDefault();
-                                void labelsActions.add();
-                            }
-                        }}
-                        placeholder="/TP400-PIPE-01"
-                        tooltip="Fullname of the item to label. The label shows the item's name."
-                        disabled={!connected}
-                    />
+            <Collapsible title="Add labels">
+                <TextArea
+                    label="Tags"
+                    value={tagsText}
+                    onChange={labelsActions.setTagsText}
+                    onClear={labelsActions.clearTags}
+                    rows={6}
+                    minHeight={90}
+                    placeholder={"Example:\n/A-01L00101A,/A-01L00102A,/A-01TT0103\n/A-01PT0104 /A-01XV0106\n/A-01L00105A"}
+                    tooltip="Paste tags separated by commas, semicolons, spaces or new lines (an Excel column works too)."
+                    disabled={!connected}
+                />
+                <div className="mt-2 flex items-center gap-2">
+                    <span className="flex-1 text-slate-500">
+                        {tags.length ? `${tags.length} unique tag${tags.length === 1 ? "" : "s"}` : "No tags yet"}
+                    </span>
                     <Button
                         variant="primary"
                         icon={<IconTag />}
                         onClick={() => void labelsActions.add()}
-                        disabled={!connected || !fullname.trim()}
+                        disabled={!connected || !tags.length}
                         loading={busy}
                         shortcut="labels.add"
                     >
-                        Add label
+                        {tags.length > 1 ? `Add ${tags.length} labels` : "Add label"}
                     </Button>
                 </div>
             </Collapsible>

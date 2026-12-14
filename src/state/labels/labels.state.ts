@@ -9,11 +9,11 @@ export type LabelLogEntry = Readonly<{
 }>;
 
 export type LabelsState = Readonly<{
-    /** the Fullname field */
-    fullname: string;
+    /** the Tags field, as typed / pasted */
+    tagsText: string;
     busy: boolean;
     /** newest first */
     log: readonly LabelLogEntry[];
 }>;
 
-export const labelsState = createStore<LabelsState>({ fullname: "", busy: false, log: [] });
+export const labelsState = createStore<LabelsState>({ tagsText: "", busy: false, log: [] });

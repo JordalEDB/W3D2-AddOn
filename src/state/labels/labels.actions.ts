@@ -1,46 +1,60 @@
 import { toast } from "@tredespace/ui/widgets";
+import { parseTags } from "@utils/tags";
 import { getTredespaceClient } from "@utils/viewer";
 import { viewerState } from "../viewer/viewer.state";
 import { type LabelLogEntry, labelsState } from "./labels.state";
 
-const LOG_MAX = 100;
+const LOG_MAX = 500;
 let nextId = 1;
 
-function log(entry: Omit<LabelLogEntry, "id" | "time">): void {
+type NewEntry = Omit<LabelLogEntry, "id" | "time">;
+
+/** Add a batch of entries to the log, in the order given, newest batch on top. */
+function log(entries: NewEntry[]): void {
     const time = new Date().toLocaleTimeString("en-GB");
-    labelsState.set((s) => ({ log: [{ id: nextId++, time, ...entry }, ...s.log].slice(0, LOG_MAX) }));
+    const rows = entries.map((e) => ({ id: nextId++, time, ...e }));
+    labelsState.set((s) => ({ log: [...rows, ...s.log].slice(0, LOG_MAX) }));
 }
 
 export const labelsActions = {
-    setFullname(fullname: string): void {
-        labelsState.set({ fullname });
+    setTagsText(tagsText: string): void {
+        labelsState.set({ tagsText });
     },
 
-    /** Add a label anchored to the item in the Fullname field; the label
-     *  shows the item's own name. */
+    /** Add one label per tag in the Tags field, in ONE viewer call. Each
+     *  label is anchored to its item and shows the item's own name. */
     async add(): Promise<void> {
         const client = getTredespaceClient();
-        const { fullname: raw, busy } = labelsState.get();
-        const fullname = raw.trim();
-        if (!client || !fullname || busy || viewerState.get().status !== "connected") {
+        const { tagsText, busy } = labelsState.get();
+        const tags = parseTags(tagsText);
+        if (!client || !tags.length || busy || viewerState.get().status !== "connected") {
             return;
         }
 
         labelsState.set({ busy: true });
         try {
-            const res = await client.labelsAdd([{ fullname }]);
+            const res = await client.labelsAdd(tags.map((fullname) => ({ fullname })));
             if (res.error) {
-                log({ fullname, result: "error", message: res.error.msg });
-                toast.error(res.error.msg, { title: "Add label" });
-            } else if (res.data?.missed.length) {
-                log({ fullname, result: "not-found" });
-                toast.warning(`${fullname} was not found in the loaded models.`);
+                const message = res.error.msg;
+                log(tags.map((fullname) => ({ fullname, result: "error", message })));
+                toast.error(message, { title: "Add labels" });
+                return;
+            }
+            const missed = new Set((res.data?.missed ?? []).map((m) => m.toLowerCase()));
+            log(tags.map((fullname) => ({ fullname, result: missed.has(fullname.toLowerCase()) ? "not-found" : "added" })));
+            const added = tags.length - missed.size;
+            if (missed.size) {
+                toast.warning(`${added} added, ${missed.size} not found in the loaded models.`, { title: "Add labels" });
             } else {
-                log({ fullname, result: "added" });
+                toast.success(`${added} label${added === 1 ? "" : "s"} added.`);
             }
         } finally {
             labelsState.set({ busy: false });
         }
+    },
+
+    clearTags(): void {
+        labelsState.set({ tagsText: "" });
     },
 
     clearLog(): void {
