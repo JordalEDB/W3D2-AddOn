@@ -20,6 +20,8 @@ export type LabelsState = Readonly<{
     mode: LabelMode;
     /** also create one viewpoint per labelled tag */
     viewpoints: boolean;
+    /** restore the original colour of every found item */
+    resetColor: boolean;
     busy: boolean;
     /** newest first */
     log: readonly LabelLogEntry[];
@@ -29,6 +31,7 @@ export const labelsState = createStore<LabelsState>({
     tagsText: "",
     mode: "add",
     viewpoints: true,
+    resetColor: true,
     busy: false,
     log: [],
 });

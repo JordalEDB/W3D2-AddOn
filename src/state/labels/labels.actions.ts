@@ -1,4 +1,5 @@
 import { toast } from "@tredespace/ui/widgets";
+import { encodeNameList } from "@utils/tredespace-client";
 import { parseTags, withSlash } from "@utils/tags";
 import { getTredespaceClient } from "@utils/viewer";
 import { viewerState } from "../viewer/viewer.state";
@@ -34,6 +35,9 @@ export const labelsActions = {
     setViewpoints(viewpoints: boolean): void {
         labelsState.set({ viewpoints });
     },
+    setResetColor(resetColor: boolean): void {
+        labelsState.set({ resetColor });
+    },
 
     /**
      * One label per tag in the Tags field, anchored to its item and showing
@@ -45,8 +49,11 @@ export const labelsActions = {
      */
     async add(): Promise<void> {
         const client = getTredespaceClient();
-        const { tagsText, mode, viewpoints } = labelsState.get();
-        const tags = parseTags(tagsText);
+        const { tagsText, mode, viewpoints, resetColor } = labelsState.get();
+        // alphabetical, so the new viewpoints are appended in that order
+        const tags = parseTags(tagsText).sort((a, b) =>
+            a.replace(/^\/+/, "").localeCompare(b.replace(/^\/+/, ""), "en", { numeric: true, sensitivity: "base" }),
+        );
         if (!client || !tags.length || !canRun()) {
             return;
         }
@@ -86,15 +93,35 @@ export const labelsActions = {
                 return m ? { tag, matched: m, result: "added" } : { tag, result: "not-found" };
             }));
 
-            // 3. one viewpoint per labelled tag
+            const found = [...matched.values()];
+
+            // 3. restore the original colour of what was found
+            if (resetColor && found.length) {
+                const list = encodeNameList(found.map((fullname) => ({ fullname, color: "default" })));
+                const rc = await client.colorRulesApplyList(list, {
+                    mode: { type: "custom-color", color: "default", base: "none" },
+                });
+                if (rc.error) {
+                    toast.error(rc.error.msg, { title: "Reset colour" });
+                }
+            }
+
+            // 4. one viewpoint per labelled tag, appended after the existing ones
             let vpText = "";
-            if (viewpoints && matched.size) {
-                const vp = await client.viewpointsAddFromLabels({ fullnames: [...matched.values()], showViewer: true });
+            if (viewpoints && found.length) {
+                const vp = await client.viewpointsAddFromLabels({ fullnames: found, showViewer: true });
                 if (vp.error) {
                     toast.error(vp.error.msg, { title: "Viewpoints" });
                 } else if (vp.data) {
-                    vpText = ` ${plural(vp.data.added, "viewpoint")} created` +
-                        (vp.data.skipped ? `, ${vp.data.skipped} already existed` : "") + ".";
+                    const { added, skipped, ignored } = vp.data;
+                    vpText = ` ${plural(added, "viewpoint")} created` + (skipped ? `, ${skipped} already existed` : "") + ".";
+                    if (!added && !skipped) {
+                        toast.warning(
+                            `No viewpoints were created (Web3D found ${ignored} label(s) it could not use). ` +
+                                "Close the Viewpoint Editor and try again.",
+                            { title: "Viewpoints" },
+                        );
+                    }
                 }
             }
 

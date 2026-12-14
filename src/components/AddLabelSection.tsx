@@ -28,7 +28,7 @@ const MODES = [
 ] as const satisfies readonly { value: LabelMode; label: string; tooltip: string }[];
 
 export function AddLabelSection() {
-    const { tagsText, mode, viewpoints, busy, log } = labelsState.use();
+    const { tagsText, mode, viewpoints, resetColor, busy, log } = labelsState.use();
     const tags = useMemo(() => parseTags(tagsText), [tagsText]);
     const connected = viewerState.useSelect((s) => s.status === "connected");
     const [confirmRemove, setConfirmRemove] = useState(false);
@@ -56,7 +56,14 @@ export function AddLabelSection() {
                         checked={viewpoints}
                         onChange={labelsActions.setViewpoints}
                         label="Viewpoint per tag"
-                        info="Each labelled tag also gets its own viewpoint in Web3D: named after the tag, with the item selected, its label, and the camera framing it. Viewpoints that already exist are skipped."
+                        info="Each labelled tag also gets its own viewpoint in Web3D: named after the tag, with the item selected, its label, and the camera framing it. New viewpoints go below the existing ones, sorted alphabetically; ones that already exist are skipped."
+                        disabled={!connected}
+                    />
+                    <Checkbox
+                        checked={resetColor}
+                        onChange={labelsActions.setResetColor}
+                        label="Reset colour"
+                        info="Restore the original colour of every item that was found."
                         disabled={!connected}
                     />
                 </div>
